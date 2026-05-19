@@ -22,8 +22,9 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
+      const API_URL = import.meta.env.VITE_API_URL || '';
       // First try to login
-      let res = await fetch('/api/auth/login', {
+      let res = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password })
@@ -31,7 +32,7 @@ export const AuthProvider = ({ children }) => {
       
       // If user not found (400), try to register them (auto-register for seamless experience)
       if (res.status === 400) {
-        res = await fetch('/api/auth/register', {
+        res = await fetch(`${API_URL}/api/auth/register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password })

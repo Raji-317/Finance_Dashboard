@@ -28,7 +28,7 @@ export const Login = () => {
       <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-[#f97316]/20 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-orange-400/20 rounded-full blur-3xl pointer-events-none"></div>
       
-      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
+      <div className="w-full max-w-md px-4 sm:px-6 mx-auto relative z-10">
         <div className="flex justify-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f97316] shadow-[0_8px_20px_rgba(249,115,22,0.3)] border border-orange-400/30">
             <ShieldCheck className="h-8 w-8 text-white" />
@@ -42,8 +42,8 @@ export const Login = () => {
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10 max-w-[90%] mx-auto">
-        <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl py-8 px-4 shadow-2xl sm:rounded-3xl sm:px-10 border border-white/20 dark:border-slate-800">
+      <div className="mt-8 w-full max-w-md px-4 sm:px-6 mx-auto relative z-10">
+        <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl py-8 px-6 shadow-2xl rounded-2xl sm:rounded-3xl sm:px-10 border border-white/20 dark:border-slate-800">
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div>
               <label 

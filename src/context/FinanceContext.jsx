@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useAuth } from "./AuthContext";
 
+const API_URL = import.meta.env.VITE_API_URL || '';
+
 const FinanceContext = createContext();
 
 export const useFinance = () => useContext(FinanceContext);
@@ -27,9 +29,9 @@ export const FinanceProvider = ({ children }) => {
       const headers = { 'x-auth-token': token };
       
       const [txRes, accRes, catRes] = await Promise.all([
-        fetch('/api/transactions', { headers }),
-        fetch('/api/accounts', { headers }),
-        fetch('/api/categories', { headers })
+        fetch(`${API_URL}/api/transactions`, { headers }),
+        fetch(`${API_URL}/api/accounts`, { headers }),
+        fetch(`${API_URL}/api/categories`, { headers })
       ]);
 
       if (txRes.ok) setTransactions(await txRes.json());
@@ -45,13 +47,13 @@ export const FinanceProvider = ({ children }) => {
             { name: "ICICI", initialAmount: 0, type: "Credit Card", date: new Date().toISOString().split('T')[0] }
           ];
           for (let acc of defaultAccounts) {
-            await fetch('/api/accounts', {
+            await fetch(`${API_URL}/api/accounts`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
               body: JSON.stringify(acc)
             });
           }
-          const newAccRes = await fetch('/api/accounts', { headers });
+          const newAccRes = await fetch(`${API_URL}/api/accounts`, { headers });
           if (newAccRes.ok) setAccounts(await newAccRes.json());
         } else {
           setAccounts(fetchedAccounts);
@@ -72,14 +74,14 @@ export const FinanceProvider = ({ children }) => {
           ];
           
           for (let cat of defaults) {
-            await fetch('/api/categories', {
+            await fetch(`${API_URL}/api/categories`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
               body: JSON.stringify(cat)
             });
           }
           // Refetch categories after seeding
-          const newCatRes = await fetch('/api/categories', { headers });
+          const newCatRes = await fetch(`${API_URL}/api/categories`, { headers });
           if (newCatRes.ok) setCategories(await newCatRes.json());
         } else {
           setCategories(fetchedCategories);
@@ -92,7 +94,7 @@ export const FinanceProvider = ({ children }) => {
 
   const addTransaction = async (transaction) => {
     try {
-      const res = await fetch('/api/transactions', {
+      const res = await fetch(`${API_URL}/api/transactions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
         body: JSON.stringify(transaction)
@@ -106,7 +108,7 @@ export const FinanceProvider = ({ children }) => {
 
   const deleteTransaction = async (id) => {
     try {
-      const res = await fetch(`/api/transactions/${id}`, {
+      const res = await fetch(`${API_URL}/api/transactions/${id}`, {
         method: 'DELETE',
         headers: { 'x-auth-token': token }
       });
@@ -118,7 +120,7 @@ export const FinanceProvider = ({ children }) => {
 
   const editTransaction = async (updated) => {
     try {
-      const res = await fetch(`/api/transactions/${updated._id || updated.id}`, {
+      const res = await fetch(`${API_URL}/api/transactions/${updated._id || updated.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
         body: JSON.stringify(updated)
@@ -136,7 +138,7 @@ export const FinanceProvider = ({ children }) => {
       const existing = accounts.find(a => a.name.toLowerCase() === account.name.toLowerCase());
       if (existing) {
         const newInitial = Number(existing.initialAmount) + Number(account.initialAmount);
-        const res = await fetch(`/api/accounts/${existing._id || existing.id}`, {
+        const res = await fetch(`${API_URL}/api/accounts/${existing._id || existing.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
           body: JSON.stringify({ initialAmount: newInitial })
@@ -153,7 +155,7 @@ export const FinanceProvider = ({ children }) => {
         date: account.date || new Date().toISOString().split('T')[0]
       };
 
-      const res = await fetch('/api/accounts', {
+      const res = await fetch(`${API_URL}/api/accounts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
         body: JSON.stringify(accountPayload)
@@ -167,7 +169,7 @@ export const FinanceProvider = ({ children }) => {
 
   const editAccount = async (updated) => {
     try {
-      const res = await fetch(`/api/accounts/${updated._id || updated.id}`, {
+      const res = await fetch(`${API_URL}/api/accounts/${updated._id || updated.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
         body: JSON.stringify(updated)
@@ -189,7 +191,7 @@ export const FinanceProvider = ({ children }) => {
 
   const deleteAccount = async (id) => {
     try {
-      const res = await fetch(`/api/accounts/${id}`, {
+      const res = await fetch(`${API_URL}/api/accounts/${id}`, {
         method: 'DELETE',
         headers: { 'x-auth-token': token }
       });
@@ -204,7 +206,7 @@ export const FinanceProvider = ({ children }) => {
       const existing = categories.find(c => c.type === category.type && c.name.toLowerCase() === category.name.toLowerCase());
       if (existing) return;
 
-      const res = await fetch('/api/categories', {
+      const res = await fetch(`${API_URL}/api/categories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
         body: JSON.stringify(category)
@@ -218,7 +220,7 @@ export const FinanceProvider = ({ children }) => {
 
   const editCategory = async (updated) => {
     try {
-      const res = await fetch(`/api/categories/${updated._id || updated.id}`, {
+      const res = await fetch(`${API_URL}/api/categories/${updated._id || updated.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
         body: JSON.stringify(updated)
@@ -232,7 +234,7 @@ export const FinanceProvider = ({ children }) => {
 
   const deleteCategory = async (id) => {
     try {
-      const res = await fetch(`/api/categories/${id}`, {
+      const res = await fetch(`${API_URL}/api/categories/${id}`, {
         method: 'DELETE',
         headers: { 'x-auth-token': token }
       });
