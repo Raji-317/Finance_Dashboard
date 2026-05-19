@@ -112,6 +112,38 @@ export const Dashboard = () => {
     );
   };
 
+  // Onboarding screen for new users with 0 balance
+  if (transactions.length === 0 && totals.balance <= 0) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] max-w-lg mx-auto text-center px-4">
+        <div className="w-24 h-24 bg-[#f97316]/10 rounded-full flex items-center justify-center mb-8 shadow-inner">
+          <Wallet className="h-12 w-12 text-[#f97316]" />
+        </div>
+        <h2 className="text-3xl font-black text-slate-900 dark:text-white mb-4">Welcome to FinDash</h2>
+        <p className="text-slate-500 dark:text-slate-400 font-medium mb-10 leading-relaxed text-lg">
+          Your default bank accounts have been set up, but they are currently empty. To start using the dashboard, please add your initial income or starting balance!
+        </p>
+        <button
+          onClick={() => {
+            setActiveTab('income');
+            setIsModalOpen(true);
+          }}
+          className="bg-[#f97316] hover:bg-orange-600 text-white px-8 py-4 rounded-xl font-bold text-lg shadow-[0_8px_20px_rgba(249,115,22,0.3)] transition-all transform hover:-translate-y-1 active:translate-y-0 w-full sm:w-auto flex items-center justify-center gap-2"
+        >
+          <Plus className="h-6 w-6" />
+          Add Starting Money
+        </button>
+        {isAdmin && (
+          <AddTransactionModal 
+            isOpen={isModalOpen} 
+            onClose={() => setIsModalOpen(false)}
+            defaultType="income"
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
       
@@ -123,7 +155,9 @@ export const Dashboard = () => {
           </div>
           <div className="overflow-hidden">
             <p className="text-sm font-semibold text-slate-500">Total Balance</p>
-            <p className="text-2xl font-black text-slate-900 dark:text-white truncate">₹{Math.abs(totals.balance).toLocaleString('en-IN', {minimumFractionDigits: 2})}</p>
+            <p className={`text-2xl font-black truncate ${totals.balance < 0 ? 'text-red-500' : 'text-slate-900 dark:text-white'}`}>
+              {totals.balance < 0 ? '-₹' : '₹'}{Math.abs(totals.balance).toLocaleString('en-IN', {minimumFractionDigits: 2})}
+            </p>
           </div>
         </div>
 

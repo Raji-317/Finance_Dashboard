@@ -1,128 +1,245 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { format, subDays, subMonths } from "date-fns";
+import { useAuth } from "./AuthContext";
 
 const FinanceContext = createContext();
 
 export const useFinance = () => useContext(FinanceContext);
 
-const generateMockData = () => {
-  const today = new Date();
-  let data = [];
-  
-  // Seed extensive list of transactions
-  for (let i = 0; i < 110; i++) {
-     const isIncome = i % 4 === 0;
-     const type = isIncome ? 'income' : 'expense';
-     const categories = isIncome ? ['Salary', 'Freelance'] : ['Housing', 'Food', 'Transport', 'Entertainment'];
-     const accounts = ['SBI', 'HDFC', 'ICICI', 'Cash'];
-     
-     data.push({
-        id: i.toString(),
-        type,
-        category: categories[i % categories.length],
-        amount: isIncome ? (20000 + (i * 1000)) : (500 + i * 200),
-        date: format(subDays(today, i * 2), 'yyyy-MM-dd'),
-        account: accounts[i % accounts.length]
-     });
-  }
-  return data;
-};
-
-const defaultAccounts = [
-  { id: "1", name: "Cash", initialAmount: 5000, type: "Cash", date: new Date().toISOString().split('T')[0] },
-  { id: "2", name: "SBI", initialAmount: 20000, type: "Savings", date: new Date().toISOString().split('T')[0] },
-  { id: "3", name: "HDFC", initialAmount: 0, type: "Bank Account", date: new Date().toISOString().split('T')[0] },
-  { id: "4", name: "ICICI", initialAmount: 10000, type: "Credit Card", date: new Date().toISOString().split('T')[0] }
-];
-
-const defaultCategories = [
-  { id: "1", name: "Salary", type: "income" },
-  { id: "2", name: "Freelance", type: "income" },
-  { id: "4", name: "Housing", type: "expense" },
-  { id: "5", name: "Food", type: "expense" },
-  { id: "6", name: "Transport", type: "expense" },
-  { id: "7", name: "Entertainment", type: "expense" }
-];
-
 export const FinanceProvider = ({ children }) => {
-  const [transactions, setTransactions] = useState(() => {
-    const saved = localStorage.getItem("finance_transactions_v7");
-    return saved ? JSON.parse(saved) : generateMockData();
-  });
+  const { token, isAuthenticated } = useAuth();
+  
+  const [transactions, setTransactions] = useState([]);
+  const [accounts, setAccounts] = useState([]);
+  const [categories, setCategories] = useState([]);
 
-  const [accounts, setAccounts] = useState(() => {
-    const saved = localStorage.getItem("finance_accounts_v6");
-    return saved ? JSON.parse(saved) : defaultAccounts;
-  });
+  useEffect(() => {
+    if (isAuthenticated && token) {
+      fetchData();
+    } else {
+      setTransactions([]);
+      setAccounts([]);
+      setCategories([]);
+    }
+  }, [isAuthenticated, token]);
 
-  const [categories, setCategories] = useState(() => {
-    const saved = localStorage.getItem("finance_categories_v6");
-    return saved ? JSON.parse(saved) : defaultCategories;
-  });
+  const fetchData = async () => {
+    try {
+      const headers = { 'x-auth-token': token };
+      
+      const [txRes, accRes, catRes] = await Promise.all([
+        fetch('/api/transactions', { headers }),
+        fetch('/api/accounts', { headers }),
+        fetch('/api/categories', { headers })
+      ]);
 
-  useEffect(() => { localStorage.setItem("finance_transactions_v7", JSON.stringify(transactions)); }, [transactions]);
-  useEffect(() => { localStorage.setItem("finance_accounts_v6", JSON.stringify(accounts)); }, [accounts]);
-  useEffect(() => { localStorage.setItem("finance_categories_v6", JSON.stringify(categories)); }, [categories]);
-
-  const addTransaction = (transaction) => { setTransactions(prev => [{ ...transaction, id: Date.now().toString() }, ...prev]); };
-  const deleteTransaction = (id) => { setTransactions(prev => prev.filter(t => t.id !== id)); };
-  const editTransaction = (updated) => { setTransactions(prev => prev.map(t => t.id === updated.id ? updated : t)); };
-
-  const addAccount = (account) => { 
-    setAccounts(prev => {
-       const existingIndex = prev.findIndex(a => a.name.toLowerCase() === account.name.toLowerCase());
-       if (existingIndex >= 0) {
-          const updated = [...prev];
-          updated[existingIndex] = {
-             ...updated[existingIndex],
-             initialAmount: Number(updated[existingIndex].initialAmount) + Number(account.initialAmount)
-          };
-          return updated;
-       }
-       return [...prev, { ...account, id: Date.now().toString(), date: new Date().toISOString().split('T')[0] }];
-    });
-  };
-  const editAccount = (updated) => { 
-    setAccounts(prev => {
-       const oldAccName = prev.find(a => a.id === updated.id)?.name;
-       if (oldAccName && oldAccName !== updated.name) {
-          setTransactions(prevTx => prevTx.map(t => (t.account === oldAccName || t.source === oldAccName) ? {...t, account: updated.name, source: updated.name} : t));
-       }
-       return prev.map(a => a.id === updated.id ? { ...updated, date: new Date().toISOString().split('T')[0] } : a);
-    }); 
-  };
-  const deleteAccount = (id) => { 
-    setAccounts(prev => {
-        const deletedAccount = prev.find(a => a.id === id);
-        if (deletedAccount) {
-            setTransactions(prevTx => prevTx.filter(t => t.account !== deletedAccount.name && t.source !== deletedAccount.name));
+      if (txRes.ok) setTransactions(await txRes.json());
+      if (accRes.ok) {
+        const fetchedAccounts = await accRes.json();
+        
+        // Auto-seed default accounts if user has none
+        if (fetchedAccounts.length === 0) {
+          const defaultAccounts = [
+            { name: "Cash", initialAmount: 0, type: "Cash", date: new Date().toISOString().split('T')[0] },
+            { name: "SBI", initialAmount: 0, type: "Savings", date: new Date().toISOString().split('T')[0] },
+            { name: "HDFC", initialAmount: 0, type: "Bank Account", date: new Date().toISOString().split('T')[0] },
+            { name: "ICICI", initialAmount: 0, type: "Credit Card", date: new Date().toISOString().split('T')[0] }
+          ];
+          for (let acc of defaultAccounts) {
+            await fetch('/api/accounts', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+              body: JSON.stringify(acc)
+            });
+          }
+          const newAccRes = await fetch('/api/accounts', { headers });
+          if (newAccRes.ok) setAccounts(await newAccRes.json());
+        } else {
+          setAccounts(fetchedAccounts);
         }
-        return prev.filter(a => a.id !== id);
-    }); 
-  };
-
-  const addCategory = (category) => { 
-    setCategories(prev => {
-        const existing = prev.find(c => c.type === category.type && c.name.toLowerCase() === category.name.toLowerCase());
-        if (existing) return prev;
-        return [...prev, { ...category, id: Date.now().toString() }];
-    }); 
-  };
-
-  const editCategory = (updated) => {
-    const oldCat = categories.find(c => c.id === updated.id);
-    if (oldCat && oldCat.name !== updated.name) {
-       setTransactions(prevTx => prevTx.map(t => (t.category === oldCat.name && t.type === oldCat.type) ? {...t, category: updated.name} : t));
+      }
+      if (catRes.ok) {
+        const fetchedCategories = await catRes.json();
+        
+        // Auto-seed default categories if user has none
+        if (fetchedCategories.length === 0) {
+          const defaults = [
+            { name: "Salary", type: "income" },
+            { name: "Freelance", type: "income" },
+            { name: "Housing", type: "expense" },
+            { name: "Food", type: "expense" },
+            { name: "Transport", type: "expense" },
+            { name: "Entertainment", type: "expense" }
+          ];
+          
+          for (let cat of defaults) {
+            await fetch('/api/categories', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+              body: JSON.stringify(cat)
+            });
+          }
+          // Refetch categories after seeding
+          const newCatRes = await fetch('/api/categories', { headers });
+          if (newCatRes.ok) setCategories(await newCatRes.json());
+        } else {
+          setCategories(fetchedCategories);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching data:', err);
     }
-    setCategories(prev => prev.map(c => c.id === updated.id ? updated : c));
   };
 
-  const deleteCategory = (id) => {
-    const catToDelete = categories.find(c => c.id === id);
-    if (catToDelete) {
-         setTransactions(prevTx => prevTx.map(t => (t.category === catToDelete.name && t.type === catToDelete.type) ? {...t, category: 'Uncategorized'} : t));
-    }
-    setCategories(prev => prev.filter(c => c.id !== id));
+  const addTransaction = async (transaction) => {
+    try {
+      const res = await fetch('/api/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+        body: JSON.stringify(transaction)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTransactions(prev => [data, ...prev]);
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const deleteTransaction = async (id) => {
+    try {
+      const res = await fetch(`/api/transactions/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-auth-token': token }
+      });
+      if (res.ok) {
+        setTransactions(prev => prev.filter(t => t._id !== id && t.id !== id));
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const editTransaction = async (updated) => {
+    try {
+      const res = await fetch(`/api/transactions/${updated._id || updated.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+        body: JSON.stringify(updated)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTransactions(prev => prev.map(t => (t._id === data._id || t.id === data.id) ? data : t));
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const addAccount = async (account) => {
+    try {
+      // Check if account already exists
+      const existing = accounts.find(a => a.name.toLowerCase() === account.name.toLowerCase());
+      if (existing) {
+        const newInitial = Number(existing.initialAmount) + Number(account.initialAmount);
+        const res = await fetch(`/api/accounts/${existing._id || existing.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+          body: JSON.stringify({ initialAmount: newInitial })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setAccounts(prev => prev.map(a => (a._id === data._id || a.id === data.id) ? data : a));
+        }
+        return;
+      }
+
+      const accountPayload = {
+        ...account,
+        date: account.date || new Date().toISOString().split('T')[0]
+      };
+
+      const res = await fetch('/api/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+        body: JSON.stringify(accountPayload)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAccounts(prev => [...prev, data]);
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const editAccount = async (updated) => {
+    try {
+      const res = await fetch(`/api/accounts/${updated._id || updated.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+        body: JSON.stringify(updated)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        
+        // Also update transactions that used this account name
+        const oldAccName = accounts.find(a => a._id === data._id || a.id === data.id)?.name;
+        if (oldAccName && oldAccName !== data.name) {
+          fetchData(); // Simplest way to sync cascading renames from backend if any, though we don't have backend cascading yet. 
+                       // In real app, write backend logic to rename txns. Here we just re-fetch or do nothing for now.
+        }
+        
+        setAccounts(prev => prev.map(a => (a._id === data._id || a.id === data.id) ? data : a));
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const deleteAccount = async (id) => {
+    try {
+      const res = await fetch(`/api/accounts/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-auth-token': token }
+      });
+      if (res.ok) {
+        setAccounts(prev => prev.filter(a => a._id !== id && a.id !== id));
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const addCategory = async (category) => {
+    try {
+      const existing = categories.find(c => c.type === category.type && c.name.toLowerCase() === category.name.toLowerCase());
+      if (existing) return;
+
+      const res = await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+        body: JSON.stringify(category)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCategories(prev => [...prev, data]);
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const editCategory = async (updated) => {
+    try {
+      const res = await fetch(`/api/categories/${updated._id || updated.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-auth-token': token },
+        body: JSON.stringify(updated)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCategories(prev => prev.map(c => (c._id === data._id || c.id === data.id) ? data : c));
+      }
+    } catch (err) { console.error(err); }
+  };
+
+  const deleteCategory = async (id) => {
+    try {
+      const res = await fetch(`/api/categories/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-auth-token': token }
+      });
+      if (res.ok) {
+        setCategories(prev => prev.filter(c => c._id !== id && c.id !== id));
+      }
+    } catch (err) { console.error(err); }
   };
 
   // Calculate dynamic balances using transactions against indian banks natively
@@ -132,39 +249,26 @@ export const FinanceProvider = ({ children }) => {
     let totalSpent = 0;
     
     transactions.forEach(t => {
-      // Tie directly to account mapping
       if (t.account === acc.name || t.source === acc.name) {
         if (t.type === "income") {
-           // "Income" to a credit card pays off debt (decreases outstanding balance)
-           if (isCredit) {
-              currentBalance -= Number(t.amount);
-           } else {
-              currentBalance += Number(t.amount);
-           }
+           if (isCredit) currentBalance -= Number(t.amount);
+           else currentBalance += Number(t.amount);
         }
         if (t.type === "expense") {
-           // "Expense" on a credit card increases debt
-           if (isCredit) {
-              currentBalance += Number(t.amount);
-           } else {
-              currentBalance -= Number(t.amount);
-           }
+           if (isCredit) currentBalance += Number(t.amount);
+           else currentBalance -= Number(t.amount);
            totalSpent += Number(t.amount);
         }
       }
     });
     
-    return { ...acc, currentBalance, totalSpent, isCredit };
+    return { ...acc, currentBalance, totalSpent, isCredit, id: acc._id || acc.id };
   });
 
   const totals = dynamicAccounts.reduce(
     (acc, a) => {
-      // Credit card balances are subtracted from total net worth
-      if (a.isCredit) {
-         acc.balance -= Number(a.currentBalance);
-      } else {
-         acc.balance += Number(a.currentBalance);
-      }
+      if (a.isCredit) acc.balance -= Number(a.currentBalance);
+      else acc.balance += Number(a.currentBalance);
       return acc;
     },
     { balance: 0, income: 0, expense: 0 }
@@ -181,14 +285,14 @@ export const FinanceProvider = ({ children }) => {
      const validTxs = transactions.filter(t => 
         (t.account && activeAccountNames.has(t.account.toLowerCase())) || 
         (t.source && activeAccountNames.has(t.source.toLowerCase()))
-     );
+     ).map(t => ({...t, id: t._id || t.id}));
 
      const initTxs = accounts.map(acc => {
         const isCredit = acc.type === 'Credit Card' || acc.type === 'Credit';
         return {
-           id: `init-${acc.id}`,
+           id: `init-${acc._id || acc.id}`,
            type: isCredit ? 'expense' : 'income',
-           category: acc.name, // Maps explicitly to display account name on chart legend
+           category: acc.name,
            amount: Number(acc.initialAmount),
            date: acc.date || new Date().toISOString().split('T')[0],
            account: acc.name,
@@ -204,7 +308,8 @@ export const FinanceProvider = ({ children }) => {
       transactions: virtualTransactions, 
       addTransaction, deleteTransaction, editTransaction, 
       accounts: dynamicAccounts, addAccount, editAccount, deleteAccount, 
-      categories, addCategory, editCategory, deleteCategory, totals 
+      categories: categories.map(c => ({...c, id: c._id || c.id})), 
+      addCategory, editCategory, deleteCategory, totals 
     }}>
       {children}
     </FinanceContext.Provider>

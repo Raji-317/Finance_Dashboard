@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Receipt, PieChart, Coins, LineChart, Building2, UserCircle, Settings } from 'lucide-react';
+import { LayoutDashboard, Receipt, PieChart, Coins, LineChart, Building2, UserCircle, Settings, LogOut } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../context/AuthContext';
 
@@ -16,7 +16,7 @@ const NAV_ITEMS = [
 ];
 
 export const Sidebar = ({ isOpen, setIsOpen }) => {
-  const { role } = useAuth();
+  const { role, logout } = useAuth();
   const { totals } = useFinance();
 
   return (
@@ -81,7 +81,7 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
           ))}
         </nav>
 
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800">
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 space-y-1">
           <NavLink
              to="/"
              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/50 dark:hover:text-slate-50"
@@ -89,6 +89,13 @@ export const Sidebar = ({ isOpen, setIsOpen }) => {
              <Settings className="h-5 w-5" />
              Settings
           </NavLink>
+          <button
+             onClick={logout}
+             className="w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-all text-rose-500 hover:bg-rose-50 hover:text-rose-600 dark:text-rose-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+          >
+             <LogOut className="h-5 w-5" />
+             Log Out
+          </button>
         </div>
       </aside>
     </>
