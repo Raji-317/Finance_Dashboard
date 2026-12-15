@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
+const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const Account = require('../models/Account');
+const Transaction = require('../models/Transaction');
 
 // @route   GET api/accounts
 // @desc    Get all accounts for user
@@ -12,7 +14,7 @@ router.get('/', auth, async (req, res) => {
     res.json(accounts);
   } catch (err) {
     console.error(err.message);
-    res.status(500).send('Server Error');
+    res.status(500).json({ msg: 'Server Error' });
   }
 });
 
@@ -20,20 +22,28 @@ router.get('/', auth, async (req, res) => {
 // @desc    Add new account
 // @access  Private
 router.post('/', auth, async (req, res) => {
-  const { name, type, initialAmount, date } = req.body;
+  const { name, type, initialAmount, date } = req.body || {};
+  if (!name || !type || !date) {
+    return res.status(400).json({ msg: 'Name, type, and date are required' });
+  }
+  const parsedAmount = initialAmount === undefined ? 0 : Number(initialAmount);
+  if (!Number.isFinite(parsedAmount)) {
+    return res.status(400).json({ msg: 'Initial amount must be a valid number' });
+  }
+
   try {
     const newAccount = new Account({
-      name,
-      type,
-      initialAmount,
-      date,
-      user: req.user.id
+      name: String(name).trim(),
+      type: String(type).trim(),
+      initialAmount: parsedAmount,
+      date: String(date),
+      user: req.user.id,
     });
     const account = await newAccount.save();
     res.json(account);
   } catch (err) {
     console.error(err.message);
-    res.status(500).send('Server Error');
+    res.status(500).json({ msg: 'Server Error' });
   }
 });
 
@@ -41,23 +51,43 @@ router.post('/', auth, async (req, res) => {
 // @desc    Update account
 // @access  Private
 router.put('/:id', auth, async (req, res) => {
-  const { name, type, initialAmount, date } = req.body;
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ msg: 'Invalid account ID' });
+  }
+
+  const { name, type, initialAmount, date } = req.body || {};
   const accountFields = {};
-  if (name) accountFields.name = name;
-  if (type) accountFields.type = type;
-  if (initialAmount !== undefined) accountFields.initialAmount = initialAmount;
-  if (date) accountFields.date = date;
+  if (name) accountFields.name = String(name).trim();
+  if (type) accountFields.type = String(type).trim();
+  if (initialAmount !== undefined) {
+    const parsedAmount = Number(initialAmount);
+    if (!Number.isFinite(parsedAmount)) {
+      return res.status(400).json({ msg: 'Initial amount must be a valid number' });
+    }
+    accountFields.initialAmount = parsedAmount;
+  }
+  if (date) accountFields.date = String(date);
 
   try {
     let account = await Account.findById(req.params.id);
     if (!account) return res.status(404).json({ msg: 'Account not found' });
     if (account.user.toString() !== req.user.id) return res.status(401).json({ msg: 'Not authorized' });
 
+    const oldName = account.name;
     account = await Account.findByIdAndUpdate(req.params.id, { $set: accountFields }, { new: true });
+
+    // Keep linked transactions in sync when an account is renamed
+    if (accountFields.name && oldName && oldName !== accountFields.name) {
+      await Promise.all([
+        Transaction.updateMany({ user: req.user.id, account: oldName }, { $set: { account: accountFields.name } }),
+        Transaction.updateMany({ user: req.user.id, source: oldName }, { $set: { source: accountFields.name } }),
+      ]);
+    }
+
     res.json(account);
   } catch (err) {
     console.error(err.message);
-    res.status(500).send('Server Error');
+    res.status(500).json({ msg: 'Server Error' });
   }
 });
 
@@ -65,8 +95,12 @@ router.put('/:id', auth, async (req, res) => {
 // @desc    Delete account
 // @access  Private
 router.delete('/:id', auth, async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ msg: 'Invalid account ID' });
+  }
+
   try {
-    let account = await Account.findById(req.params.id);
+    const account = await Account.findById(req.params.id);
     if (!account) return res.status(404).json({ msg: 'Account not found' });
     if (account.user.toString() !== req.user.id) return res.status(401).json({ msg: 'Not authorized' });
 
@@ -74,7 +108,7 @@ router.delete('/:id', auth, async (req, res) => {
     res.json({ msg: 'Account removed' });
   } catch (err) {
     console.error(err.message);
-    res.status(500).send('Server Error');
+    res.status(500).json({ msg: 'Server Error' });
   }
 });
 

@@ -4,7 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { Plus, Calendar, TrendingUp, TrendingDown, Wallet } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend } from 'recharts';
 import { AddTransactionModal } from '../components/AddTransactionModal';
-import { format, parseISO, isSameWeek, isSameMonth, isSameYear, isWithinInterval } from 'date-fns';
+import { format, isSameWeek, isSameMonth, isSameYear, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
+import { parseLocalDate, formatDateSafe } from '../lib/utils';
 
 export const Dashboard = () => {
   const { transactions, totals } = useFinance();
@@ -24,7 +25,8 @@ export const Dashboard = () => {
       if (t.type !== activeTab) return false;
       if (t.category === 'Uncategorized') return false;
 
-      const d = parseISO(t.date);
+      const d = parseLocalDate(t.date);
+      if (!d) return false;
       const now = new Date();
 
       if (timeframe === 'weekly') return isSameWeek(d, now, { weekStartsOn: 1 });
@@ -32,14 +34,17 @@ export const Dashboard = () => {
       if (timeframe === 'yearly') return isSameYear(d, now);
       if (timeframe === 'custom' && customStart && customEnd) {
         try {
-           const start = new Date(customStart);
-           const end = new Date(customEnd);
-           end.setHours(23, 59, 59, 999);
+           const parsedStart = parseLocalDate(customStart);
+           const parsedEnd = parseLocalDate(customEnd);
+           if (!parsedStart || !parsedEnd) return false;
+           const start = startOfDay(parsedStart);
+           const end = endOfDay(parsedEnd);
+           if (start > end) return false;
            return isWithinInterval(d, { start, end });
         } catch { return false; }
       }
       return false;
-    }).sort((a,b) => new Date(b.date) - new Date(a.date));
+    }).sort((a,b) => (parseLocalDate(b.date)?.getTime() || 0) - (parseLocalDate(a.date)?.getTime() || 0));
   }, [transactions, activeTab, timeframe, customStart, customEnd]);
 
   const timeframeTotals = useMemo(() => {
@@ -47,7 +52,8 @@ export const Dashboard = () => {
     let expense = 0;
     
     transactions.forEach(t => {
-      const d = parseISO(t.date);
+      const d = parseLocalDate(t.date);
+      if (!d) return;
       const now = new Date();
       let withinTimeframe = false;
 
@@ -56,10 +62,15 @@ export const Dashboard = () => {
       else if (timeframe === 'yearly') withinTimeframe = isSameYear(d, now);
       else if (timeframe === 'custom' && customStart && customEnd) {
         try {
-           const start = new Date(customStart);
-           const end = new Date(customEnd);
-           end.setHours(23, 59, 59, 999);
-           withinTimeframe = isWithinInterval(d, { start, end });
+           const parsedStart = parseLocalDate(customStart);
+           const parsedEnd = parseLocalDate(customEnd);
+           if (parsedStart && parsedEnd) {
+             const start = startOfDay(parsedStart);
+             const end = endOfDay(parsedEnd);
+             if (start <= end) {
+               withinTimeframe = isWithinInterval(d, { start, end });
+             }
+           }
         } catch { withinTimeframe = false; }
       }
 
@@ -304,7 +315,7 @@ export const Dashboard = () => {
                          <span className={`text-[26px] leading-[0.6] mt-1 ${baseThemeText}`}>•</span>
                          <div>
                             <p className="font-bold text-[15px] text-slate-700 dark:text-slate-200">{t.category}</p>
-                            <p className="text-xs font-semibold text-slate-400 mt-1">{format(new Date(t.date), 'yyyy-MM-dd')}</p>
+                            <p className="text-xs font-semibold text-slate-400 mt-1">{formatDateSafe(t.date, 'yyyy-MM-dd')}</p>
                          </div>
                       </div>
                       <div className={`font-black text-[15px] ${baseThemeText}`}>

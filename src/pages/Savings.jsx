@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
-import { format, parseISO, isSameMonth, isSameYear, isSameDay, isSameWeek, isWithinInterval } from 'date-fns';
+import { isSameMonth, isSameYear, isSameDay, isSameWeek, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
+import { parseLocalDate } from '../lib/utils';
 
 export const Savings = () => {
   const { transactions } = useFinance();
@@ -12,13 +13,20 @@ export const Savings = () => {
 
   // Filter transactions based on period dynamically compounding inherently
   const filtered = transactions.filter(t => {
-    const d = parseISO(t.date);
+    const d = parseLocalDate(t.date);
+    if (!d) return false;
     if (period === 'month') return isSameMonth(d, now);
     if (period === 'year') return isSameYear(d, now);
     if (period === 'day') return isSameDay(d, now);
     if (period === 'week') return isSameWeek(d, now, { weekStartsOn: 1 }); // Start week on Monday
     if (period === 'custom' && customStart && customEnd) {
-      return isWithinInterval(d, { start: new Date(customStart), end: new Date(customEnd) });
+      const parsedStart = parseLocalDate(customStart);
+      const parsedEnd = parseLocalDate(customEnd);
+      if (!parsedStart || !parsedEnd) return false;
+      const start = startOfDay(parsedStart);
+      const end = endOfDay(parsedEnd);
+      if (start > end) return false;
+      return isWithinInterval(d, { start, end });
     }
     return true; // fallback
   });

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { useAuth } from '../context/AuthContext';
-import { format } from 'date-fns';
+import { startOfDay, endOfDay } from 'date-fns';
+import { parseLocalDate, formatDateSafe } from '../lib/utils';
 import { Trash2, Edit2, ArrowDownRight, ArrowUpRight, Search, Filter, Calendar } from 'lucide-react';
 import { AddTransactionModal } from '../components/AddTransactionModal';
 
@@ -27,14 +28,18 @@ export const Transactions = () => {
     .filter(t => (t.category || '').toLowerCase().includes(searchTerm.toLowerCase()) || (t.note || '').toLowerCase().includes(searchTerm.toLowerCase()))
     .filter(t => {
        if (!fromDate && !toDate) return true;
-       const tDate = new Date(t.date).getTime();
-       const from = fromDate ? new Date(fromDate).getTime() : -Infinity;
-       const to = toDate ? new Date(toDate).setHours(23, 59, 59, 999) : Infinity;
+       const parsed = parseLocalDate(t.date);
+       if (!parsed) return false;
+       const tDate = parsed.getTime();
+       const parsedFrom = fromDate ? parseLocalDate(fromDate) : null;
+       const parsedTo = toDate ? parseLocalDate(toDate) : null;
+       const from = parsedFrom ? startOfDay(parsedFrom).getTime() : -Infinity;
+       const to = parsedTo ? endOfDay(parsedTo).getTime() : Infinity;
        return tDate >= from && tDate <= to;
     })
     .sort((a, b) => {
-      if (sortOrder === 'date-desc') return new Date(b.date).getTime() - new Date(a.date).getTime();
-      if (sortOrder === 'date-asc') return new Date(a.date).getTime() - new Date(b.date).getTime();
+      if (sortOrder === 'date-desc') return (parseLocalDate(b.date)?.getTime() || 0) - (parseLocalDate(a.date)?.getTime() || 0);
+      if (sortOrder === 'date-asc') return (parseLocalDate(a.date)?.getTime() || 0) - (parseLocalDate(b.date)?.getTime() || 0);
       if (sortOrder === 'amount-desc') return Math.abs(Number(b.amount)) - Math.abs(Number(a.amount));
       if (sortOrder === 'amount-asc') return Math.abs(Number(a.amount)) - Math.abs(Number(b.amount));
       return 0;
@@ -112,8 +117,8 @@ export const Transactions = () => {
                >
                  <option value="date-desc">Recent</option>
                  <option value="date-asc">Old</option>
-                 <option value="amount-desc">Increasing Order</option>
-                 <option value="amount-asc">Decreasing Order</option>
+                 <option value="amount-desc">Amount: High to Low</option>
+                 <option value="amount-asc">Amount: Low to High</option>
                </select>
              </div>
           </div>
@@ -146,7 +151,7 @@ export const Transactions = () => {
                       {t.type === 'income' ? '+' : '-'}₹{Number(t.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})}
                     </p>
                     <p className="text-[10px] text-slate-400 font-semibold mt-1">
-                      {format(new Date(t.date), 'MMM dd, yyyy')}
+                      {formatDateSafe(t.date, 'MMM dd, yyyy')}
                     </p>
                  </div>
               </div>
@@ -207,7 +212,7 @@ export const Transactions = () => {
                     </span>
                   </td>
                   <td className="px-6 py-5 font-semibold text-[13px] text-slate-500 dark:text-slate-400">
-                    {format(new Date(t.date), 'MMMM dd, yyyy')}
+                    {formatDateSafe(t.date, 'MMMM dd, yyyy')}
                   </td>
                   <td className={`px-6 py-5 font-black text-[15px] ${t.type === 'income' ? 'text-emerald-500' : 'text-slate-800 dark:text-slate-100'}`}>
                     {t.type === 'income' ? '+' : '-'}₹{Number(t.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})}

@@ -2,7 +2,29 @@ import React, { useState, useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Calendar } from 'lucide-react';
-import { parseISO, format, isWithinInterval, startOfMonth, endOfMonth } from 'date-fns';
+import { format, isWithinInterval, startOfMonth, endOfMonth } from 'date-fns';
+import { parseLocalDate } from '../lib/utils';
+
+const CustomTooltip = ({ active, payload, label }) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-white p-3 rounded shadow-md border border-slate-100 text-sm font-semibold text-slate-700">
+        <p className="mb-2 text-slate-500">{label}</p>
+        {payload.map((entry, index) => {
+          const isBalance = entry.name.toLowerCase().includes('balance');
+          const prefix = isBalance ? (entry.value >= 0 ? '+₹' : '-₹') : '₹';
+          return (
+            <p key={index} style={{ color: entry.color }} className="flex justify-between gap-6 mt-1">
+              <span className="capitalize">{entry.name}</span>
+              <span>{prefix}{Math.abs(entry.value).toLocaleString('en-IN')}</span>
+            </p>
+          );
+        })}
+      </div>
+    );
+  }
+  return null;
+};
 
 export const Charts = () => {
   const { transactions, accounts } = useFinance();
@@ -26,7 +48,8 @@ export const Charts = () => {
         // Mode filtering
         if (chartView !== 'general' && t.type !== chartView) return false;
 
-        const d = parseISO(t.date);
+        const d = parseLocalDate(t.date);
+        if (!d) return false;
         
         // Timeframe bounds
         if (timeframe === 'yearly') return true; // Show all history by default for years
@@ -45,7 +68,8 @@ export const Charts = () => {
     const dataMap = {};
     
     filteredTransactions.forEach(t => {
-       const tDate = parseISO(t.date);
+       const tDate = parseLocalDate(t.date);
+       if (!tDate) return;
        // Distinguish key processing strictly based on timeframe (Monthly vs Yearly)
        const key = timeframe === 'yearly' ? format(tDate, 'yyyy') : format(tDate, 'MMM yy'); 
        
@@ -75,7 +99,8 @@ export const Charts = () => {
     filteredTransactions.forEach(t => {
        if (trendAccount !== 'all' && t.account !== trendAccount && t.source !== trendAccount) return;
 
-       const tDate = parseISO(t.date);
+       const tDate = parseLocalDate(t.date);
+       if (!tDate) return;
        const key = timeframe === 'yearly' ? format(tDate, 'yyyy') : format(tDate, 'MMM yy'); 
        
        if (!dataMap[key]) {
@@ -92,34 +117,17 @@ export const Charts = () => {
     });
 
     const sortedMap = Object.values(dataMap).sort((a,b) => a.numericDate - b.numericDate);
-    
-    let runningAccumulator = 0;
-    return sortedMap.map(item => {
-       const net = item.income - item.expense;
-       runningAccumulator += net;
-       return {
-          name: item.name, 
-          balance: runningAccumulator
-       };
-    });
-  }, [filteredTransactions, timeframe, trendAccount]);
 
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-white p-3 rounded shadow-md border border-slate-100 text-sm font-semibold text-slate-700">
-          <p className="mb-2 text-slate-500">{label}</p>
-          {payload.map((entry, index) => (
-            <p key={index} style={{ color: entry.color }} className="flex justify-between gap-6 mt-1">
-              <span className="capitalize">{entry.name}</span>
-              <span>{entry.name.toLowerCase() === 'balance' ? '' : '₹'}{entry.value >= 0 && entry.name.toLowerCase() === 'balance' ? '+' : ''}{entry.name.toLowerCase() === 'balance' && entry.value < 0 ? '-₹' : entry.name.toLowerCase() === 'balance' && entry.value >= 0 ? '₹' : ''}{Math.abs(entry.value).toLocaleString('en-IN')}</span>
-            </p>
-          ))}
-        </div>
-      );
-    }
-    return null;
-  };
+    return sortedMap.reduce((acc, item) => {
+       const prevBalance = acc.length > 0 ? acc[acc.length - 1].balance : 0;
+       const net = item.income - item.expense;
+       acc.push({
+          name: item.name,
+          balance: prevBalance + net
+       });
+       return acc;
+    }, []);
+  }, [filteredTransactions, timeframe, trendAccount]);
 
   return (
     <div className="space-y-6">

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, LogIn, ShieldCheck } from 'lucide-react';
+import { Mail, Lock, LogIn, ShieldCheck, AlertCircle } from 'lucide-react';
 
 export const Login = () => {
   const { login } = useAuth();
@@ -9,16 +9,18 @@ export const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
     setIsLoading(true);
-    const success = await login(email, password);
+    const result = await login(email, password);
     setIsLoading(false);
-    if (success) {
+    if (result?.success) {
       navigate('/');
     } else {
-      alert('Authentication failed');
+      setError(result?.error || 'Authentication failed');
     }
   };
 
@@ -44,6 +46,16 @@ export const Login = () => {
 
       <div className="mt-8 w-full max-w-md px-4 sm:px-6 mx-auto relative z-10">
         <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl py-8 px-6 shadow-2xl rounded-2xl sm:rounded-3xl sm:px-10 border border-white/20 dark:border-slate-800">
+          {error && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start gap-2.5 rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-700 dark:text-rose-300"
+            >
+              <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div>
               <label 
@@ -63,7 +75,10 @@ export const Login = () => {
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (error) setError('');
+                  }}
                   className="block w-full pl-11 py-3.5 px-4 bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-[#f97316] focus:border-transparent transition-all sm:text-sm placeholder-slate-400 font-medium"
                   placeholder="admin@findash.com"
                 />
@@ -88,7 +103,10 @@ export const Login = () => {
                   autoComplete="current-password"
                   required
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError('');
+                  }}
                   className="block w-full pl-11 py-3.5 px-4 bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-[#f97316] focus:border-transparent transition-all sm:text-sm placeholder-slate-400 font-medium"
                   placeholder="••••••••"
                 />
@@ -142,8 +160,8 @@ export const Login = () => {
                 <div className="w-full border-t border-slate-200 dark:border-slate-800"></div>
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white/70 dark:bg-slate-900/70 text-slate-500 font-medium">
-                  Use any mock credentials
+                <span className="px-2 bg-white/70 dark:bg-slate-900/70 text-slate-500 font-medium text-center">
+                  New emails are registered automatically
                 </span>
               </div>
             </div>

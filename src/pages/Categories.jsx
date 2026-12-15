@@ -4,6 +4,7 @@ import { ArrowLeft, X, Layers, Briefcase, ShoppingBag, Home, Zap, Film, Utensils
 import { useAuth } from '../context/AuthContext';
 import { AddTransactionModal } from '../components/AddTransactionModal';
 import { format } from 'date-fns';
+import { formatDateSafe, parseLocalDate } from '../lib/utils';
 
 const iconMap = {
   Salary: Briefcase,
@@ -36,6 +37,7 @@ export const Categories = () => {
     setEditingCat(null);
     setNewCatName('');
     setInitialAmount('');
+    setInitialAccount(accounts.length > 0 ? accounts[0].name : '');
     setIsCatModalOpen(true);
   };
 
@@ -64,7 +66,7 @@ export const Categories = () => {
         }
      });
 
-     return { ...cat, amount, count, transactionsList: transactionsList.sort((a,b) => new Date(b.date) - new Date(a.date)) };
+     return { ...cat, amount, count, transactionsList: transactionsList.sort((a,b) => (parseLocalDate(b.date)?.getTime() || 0) - (parseLocalDate(a.date)?.getTime() || 0)) };
   });
 
   const displayedCategories = categoriesWithStats.filter(c => c.type === activeTab).sort((a, b) => b.amount - a.amount);
@@ -85,13 +87,14 @@ export const Categories = () => {
       }
       
       // Auto hook an initial transaction if they provided a numeric baseline as requested
-      if (!editingCat && initialAmount && Number(initialAmount) > 0) {
+      const resolvedAccount = initialAccount || (accounts.length > 0 ? accounts[0].name : '');
+      if (!editingCat && initialAmount && Number(initialAmount) > 0 && resolvedAccount) {
          addTransaction({
             type: activeTab,
             amount: parseFloat(initialAmount),
             date: initialDate,
             category: targetCategoryName,
-            account: initialAccount
+            account: resolvedAccount
          });
       }
 
@@ -138,7 +141,7 @@ export const Categories = () => {
                   {catData.transactionsList.map(t => (
                     <div key={t.id} className="flex justify-between items-center p-5 hover:bg-slate-50 dark:hover:bg-slate-800/50">
                        <div>
-                         <p className="font-bold text-slate-800 dark:text-slate-200">{format(new Date(t.date), 'MMMM dd, yyyy')}</p>
+                         <p className="font-bold text-slate-800 dark:text-slate-200">{formatDateSafe(t.date, 'MMMM dd, yyyy')}</p>
                          <p className="text-xs text-slate-500 font-medium mt-0.5">Source: {t.account}</p>
                        </div>
                        <p className={`font-black text-lg ${activeTab === 'expense' ? 'text-slate-900 dark:text-slate-100' : 'text-emerald-600 dark:text-emerald-400'}`}>
