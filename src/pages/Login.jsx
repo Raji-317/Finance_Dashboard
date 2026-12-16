@@ -1,22 +1,44 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Mail, Lock, LogIn, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Mail, Lock, LogIn, UserPlus, ShieldCheck, AlertCircle } from 'lucide-react';
 
-export const Login = () => {
-  const { login } = useAuth();
+export const Login = ({ initialMode = 'login' }) => {
+  const { login, register } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const isSignUp = initialMode === 'signup';
+
+  const switchMode = (nextMode) => {
+    setError('');
+    setConfirmPassword('');
+    navigate(nextMode === 'signup' ? '/signup' : '/login', { replace: true });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    if (isSignUp) {
+      if (password.length < 4) {
+        setError('Password must be at least 4 characters long.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Passwords do not match.');
+        return;
+      }
+    }
+
     setIsLoading(true);
-    const result = await login(email, password);
+    const result = isSignUp ? await register(email, password) : await login(email, password);
     setIsLoading(false);
+
     if (result?.success) {
       navigate('/');
     } else {
@@ -29,7 +51,7 @@ export const Login = () => {
       {/* Background Ornaments */}
       <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-[#f97316]/20 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-orange-400/20 rounded-full blur-3xl pointer-events-none"></div>
-      
+
       <div className="w-full max-w-md px-4 sm:px-6 mx-auto relative z-10">
         <div className="flex justify-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f97316] shadow-[0_8px_20px_rgba(249,115,22,0.3)] border border-orange-400/30">
@@ -37,15 +59,41 @@ export const Login = () => {
           </div>
         </div>
         <h2 className="mt-6 text-center text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-          Welcome back
+          {isSignUp ? 'Create your account' : 'Welcome back'}
         </h2>
         <p className="mt-2 text-center text-sm text-slate-600 dark:text-slate-400 font-medium">
-          Sign in to access your FinDash workspace
+          {isSignUp ? 'Sign up to start tracking with FinDash' : 'Sign in to access your FinDash workspace'}
         </p>
       </div>
 
       <div className="mt-8 w-full max-w-md px-4 sm:px-6 mx-auto relative z-10">
         <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl py-8 px-6 shadow-2xl rounded-2xl sm:rounded-3xl sm:px-10 border border-white/20 dark:border-slate-800">
+          {/* Sign In / Sign Up Tabs */}
+          <div className="grid grid-cols-2 gap-1 p-1 mb-6 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className={`py-2 text-sm font-bold rounded-lg transition-all ${
+                !isSignUp
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+              }`}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => switchMode('signup')}
+              className={`py-2 text-sm font-bold rounded-lg transition-all ${
+                isSignUp
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+              }`}
+            >
+              Sign Up
+            </button>
+          </div>
+
           {error && (
             <div
               role="alert"
@@ -56,10 +104,10 @@ export const Login = () => {
             </div>
           )}
 
-          <form className="space-y-6" onSubmit={handleSubmit}>
+          <form className="space-y-5" onSubmit={handleSubmit}>
             <div>
-              <label 
-                htmlFor="email" 
+              <label
+                htmlFor="email"
                 className="block text-sm font-semibold text-slate-700 dark:text-slate-300 ml-1"
               >
                 Email address
@@ -80,14 +128,14 @@ export const Login = () => {
                     if (error) setError('');
                   }}
                   className="block w-full pl-11 py-3.5 px-4 bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-[#f97316] focus:border-transparent transition-all sm:text-sm placeholder-slate-400 font-medium"
-                  placeholder="admin@findash.com"
+                  placeholder="you@example.com"
                 />
               </div>
             </div>
 
             <div>
-              <label 
-                htmlFor="password" 
+              <label
+                htmlFor="password"
                 className="block text-sm font-semibold text-slate-700 dark:text-slate-300 ml-1"
               >
                 Password
@@ -100,7 +148,7 @@ export const Login = () => {
                   id="password"
                   name="password"
                   type="password"
-                  autoComplete="current-password"
+                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   required
                   value={password}
                   onChange={(e) => {
@@ -113,27 +161,37 @@ export const Login = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <input
-                  id="remember-me"
-                  name="remember-me"
-                  type="checkbox"
-                  className="h-4 w-4 text-[#f97316] focus:ring-[#f97316] border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded"
-                />
-                <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-600 dark:text-slate-400 font-medium">
-                  Remember me
+            {isSignUp && (
+              <div>
+                <label
+                  htmlFor="confirm-password"
+                  className="block text-sm font-semibold text-slate-700 dark:text-slate-300 ml-1"
+                >
+                  Confirm password
                 </label>
+                <div className="mt-2 relative rounded-xl shadow-sm group">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                    <Lock className="h-5 w-5 text-slate-400 group-focus-within:text-[#f97316] transition-colors" />
+                  </div>
+                  <input
+                    id="confirm-password"
+                    name="confirm-password"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (error) setError('');
+                    }}
+                    className="block w-full pl-11 py-3.5 px-4 bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-[#f97316] focus:border-transparent transition-all sm:text-sm placeholder-slate-400 font-medium"
+                    placeholder="••••••••"
+                  />
+                </div>
               </div>
+            )}
 
-              <div className="text-sm">
-                <a href="#" className="font-semibold text-[#f97316] hover:text-orange-600 dark:text-orange-400">
-                  Forgot password?
-                </a>
-              </div>
-            </div>
-
-            <div>
+            <div className="pt-1">
               <button
                 type="submit"
                 disabled={isLoading}
@@ -144,6 +202,11 @@ export const Login = () => {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
+                ) : isSignUp ? (
+                  <>
+                    <UserPlus className="h-5 w-5 mr-2" />
+                    Create account
+                  </>
                 ) : (
                   <>
                     <LogIn className="h-5 w-5 mr-2" />
@@ -153,20 +216,32 @@ export const Login = () => {
               </button>
             </div>
           </form>
-          
-          <div className="mt-8">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200 dark:border-slate-800"></div>
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white/70 dark:bg-slate-900/70 text-slate-500 font-medium text-center">
-                  New emails are registered automatically
-                </span>
-              </div>
-            </div>
+
+          <div className="mt-6 text-center text-sm text-slate-600 dark:text-slate-400 font-medium">
+            {isSignUp ? (
+              <>
+                Already have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className="font-bold text-[#f97316] hover:text-orange-600 dark:text-orange-400"
+                >
+                  Sign in
+                </button>
+              </>
+            ) : (
+              <>
+                Don&apos;t have an account?{' '}
+                <button
+                  type="button"
+                  onClick={() => switchMode('signup')}
+                  className="font-bold text-[#f97316] hover:text-orange-600 dark:text-orange-400"
+                >
+                  Sign up
+                </button>
+              </>
+            )}
           </div>
-          
         </div>
       </div>
     </div>

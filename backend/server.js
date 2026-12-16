@@ -21,12 +21,20 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+let lastDbError = null;
+
+function sanitizeDbError(message) {
+  if (!message) return null;
+  return String(message).replace(/mongodb(\+srv)?:\/\/[^\s]+/gi, 'mongodb://[redacted]');
+}
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   const dbReadyState = mongoose.connection.readyState;
   res.status(dbReadyState === 1 ? 200 : 503).json({
     status: dbReadyState === 1 ? 'ok' : 'degraded',
     dbConnected: dbReadyState === 1,
+    ...(dbReadyState !== 1 && lastDbError ? { dbError: lastDbError } : {}),
   });
 });
 
@@ -59,8 +67,16 @@ app.use((err, req, res, next) => {
 if (process.env.MONGODB_URI) {
   mongoose
     .connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 })
-    .then(() => console.log('Connected to MongoDB'))
-    .catch((err) => console.error('MongoDB connection error:', err.message));
+    .then(() => {
+      lastDbError = null;
+      console.log('Connected to MongoDB');
+    })
+    .catch((err) => {
+      lastDbError = sanitizeDbError(err.message);
+      console.error('MongoDB connection error:', lastDbError);
+    });
+} else {
+  lastDbError = 'MONGODB_URI environment variable is not set.';
 }
 
 const PORT = process.env.PORT || 5000;

@@ -20,7 +20,9 @@ const ProtectedRoute = ({ children }) => {
 function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" element={<Login initialMode="login" />} />
+      <Route path="/signup" element={<Login initialMode="signup" />} />
+      <Route path="/register" element={<Login initialMode="signup" />} />
       <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Dashboard />} />
         <Route path="transactions" element={<Transactions />} />

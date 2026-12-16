@@ -52,6 +52,17 @@ export const AuthProvider = ({ children }) => {
   const toggleRole = (newRole) => setRole(newRole);
   const toggleDarkMode = () => setDarkMode((prev) => !prev);
 
+  const completeAuth = (data) => {
+    if (!data?.token) {
+      return { success: false, error: 'Invalid authentication response from server.' };
+    }
+    localStorage.setItem('finance_token', data.token);
+    setToken(data.token);
+    setRole(data.role || 'Admin');
+    setIsAuthenticated(true);
+    return { success: true };
+  };
+
   const login = async (email, password) => {
     const trimmedEmail = (email || '').trim();
     if (!trimmedEmail || !password) {
@@ -59,53 +70,64 @@ export const AuthProvider = ({ children }) => {
     }
 
     try {
-      let res = await fetch(`${API_URL}/api/auth/login`, {
+      const res = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: trimmedEmail, password }),
       });
 
-      let loginMsg = '';
       if (!res.ok) {
-        loginMsg = await parseResponseError(res, 'Authentication failed');
-      }
-
-      // Auto-register only when user does not exist (404, or legacy 400 Invalid Credentials)
-      const shouldAttemptRegister =
-        res.status === 404 ||
-        (res.status === 400 && (loginMsg === 'User not found' || loginMsg === 'Invalid Credentials'));
-
-      if (shouldAttemptRegister) {
-        const regRes = await fetch(`${API_URL}/api/auth/register`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: trimmedEmail, password }),
-        });
-
-        if (!regRes.ok) {
-          const regMsg = await parseResponseError(regRes, 'Registration failed');
-          if (regMsg === 'User already exists') {
-            return { success: false, error: 'Invalid email or password.' };
-          }
-          return { success: false, error: regMsg };
+        const msg = await parseResponseError(res, 'Authentication failed');
+        if (res.status === 404 || msg === 'User not found') {
+          return {
+            success: false,
+            code: 'USER_NOT_FOUND',
+            error: 'No account found with this email. Please sign up first.',
+          };
         }
-        res = regRes;
-      } else if (!res.ok) {
-        return { success: false, error: loginMsg };
+        return { success: false, error: msg };
       }
 
       const data = await res.json();
-      if (!data?.token) {
-        return { success: false, error: 'Invalid authentication response from server.' };
-      }
-
-      localStorage.setItem('finance_token', data.token);
-      setToken(data.token);
-      setRole(data.role || 'Admin');
-      setIsAuthenticated(true);
-      return { success: true };
+      return completeAuth(data);
     } catch (err) {
       console.error('Login error:', err);
+      return {
+        success: false,
+        error: 'Unable to reach the server. Please verify the backend server is running.',
+      };
+    }
+  };
+
+  const register = async (email, password) => {
+    const trimmedEmail = (email || '').trim();
+    if (!trimmedEmail || !password) {
+      return { success: false, error: 'Email and password are required.' };
+    }
+
+    try {
+      const res = await fetch(`${API_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmedEmail, password }),
+      });
+
+      if (!res.ok) {
+        const msg = await parseResponseError(res, 'Registration failed');
+        if (msg === 'User already exists') {
+          return {
+            success: false,
+            code: 'USER_EXISTS',
+            error: 'An account with this email already exists. Please sign in instead.',
+          };
+        }
+        return { success: false, error: msg };
+      }
+
+      const data = await res.json();
+      return completeAuth(data);
+    } catch (err) {
+      console.error('Registration error:', err);
       return {
         success: false,
         error: 'Unable to reach the server. Please verify the backend server is running.',
@@ -117,7 +139,18 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ role, toggleRole, darkMode, toggleDarkMode, isAdmin, isAuthenticated, login, logout, token }}
+      value={{
+        role,
+        toggleRole,
+        darkMode,
+        toggleDarkMode,
+        isAdmin,
+        isAuthenticated,
+        login,
+        register,
+        logout,
+        token,
+      }}
     >
       {children}
     </AuthContext.Provider>
